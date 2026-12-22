@@ -1,0 +1,343 @@
+import { useState, type FormEvent } from 'react';
+import { Check, CheckCheck, Plus, ShoppingBasket, Star, Trash2, Pencil, X } from 'lucide-react';
+import {
+  addAction,
+  amount,
+  normalName,
+  parseItem,
+  uid,
+  type Favorite,
+  type ShoppingItem,
+} from '../domain';
+import { Confirm, Empty, Modal, useKitchen } from '../components';
+
+export default function Shopping() {
+  const { state, dispatch, toast } = useKitchen();
+  const [input, setInput] = useState('');
+  const [category, setCategory] = useState('Sonstiges');
+  const [filter, setFilter] = useState('Alle');
+  const [manageFavorites, setManageFavorites] = useState(false);
+  const [clear, setClear] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const open = state.shopping.filter((i) => !i.bought);
+  const bought = state.shopping.filter((i) => i.bought);
+  const categories = [...new Set([...state.shoppingCategories, ...open.map((i) => i.category)])];
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (!input.trim()) return;
+    setBusy(true);
+    try {
+      await dispatch(addAction([parseItem(input)], category));
+      setInput('');
+    } catch {
+      /* dispatch shows errors */
+    } finally {
+      setBusy(false);
+    }
+  }
+  function favorite(item: ShoppingItem) {
+    const existing = state.favorites.find((f) => normalName(f.name) === normalName(item.name));
+    void dispatch(
+      existing
+        ? { type: 'removeFavorite', id: existing.id }
+        : { type: 'favorite', value: { ...item, id: uid() } },
+      existing ? 'Aus den Favoriten entfernt' : 'Als Favorit gespeichert',
+    );
+  }
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">GUT GEPLANT. SCHNELL ERLEDIGT.</span>
+          <h1>
+            Auf den Zettel<span className="coral">.</span>
+          </h1>
+          <p>Alles, was noch in den Einkaufskorb gehört.</p>
+        </div>
+        <div className="heading-stamp">
+          <ShoppingBasket size={26} />
+          <strong>{open.length}</strong>
+          <span>noch offen</span>
+        </div>
+      </div>
+      <section className="card quick-add">
+        <form onSubmit={add}>
+          <label className="sr-only" htmlFor="shopping-input">
+            Artikel hinzufügen
+          </label>
+          <Plus size={22} />
+          <input
+            id="shopping-input"
+            autoComplete="off"
+            placeholder="Was fehlt? z. B. 500 g Tomaten"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            maxLength={150}
+          />
+          <select
+            aria-label="Kategorie für neuen Artikel"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            {categories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <button className="button" disabled={busy || !input.trim()}>
+            <Plus size={18} />
+            <span>Auf den Zettel</span>
+          </button>
+        </form>
+      </section>
+      <div className="favorites-bar">
+        <div className="favorites-label">
+          <Star size={16} />
+          <span>Geht immer</span>
+        </div>
+        <div className="favorite-chips">
+          {state.favorites.slice(0, 6).map((f) => (
+            <button
+              key={f.id}
+              className="favorite-chip"
+              onClick={() =>
+                void dispatch(addAction([f], f.category), `${f.name} steht auf dem Zettel`)
+              }
+            >
+              <Plus size={14} />
+              {f.name}
+            </button>
+          ))}
+          <button className="text-button muted" onClick={() => setManageFavorites(true)}>
+            Verwalten <Pencil size={13} />
+          </button>
+        </div>
+      </div>
+      <div className="list-toolbar">
+        <div className="tabs-scroll">
+          {['Alle', ...categories.filter((c) => open.some((i) => i.category === c))].map((c) => (
+            <button
+              key={c}
+              className={`filter-chip ${filter === c ? 'active' : ''}`}
+              onClick={() => setFilter(c)}
+            >
+              {c}
+              {c === 'Alle' && <span>{open.length}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <section className="card shopping-list" aria-label="Einkaufsliste">
+        {open.length === 0 ? (
+          <Empty icon={<CheckCheck size={36} />} title="Alles im Korb!">
+            Zeit für etwas Leckeres. Neue Zutaten kannst du oben hinzufügen.
+          </Empty>
+        ) : (
+          categories
+            .filter((c) => filter === 'Alle' || c === filter)
+            .map((c) => {
+              const items = open.filter((i) => i.category === c);
+              if (!items.length) return null;
+              return (
+                <div className="shopping-group" key={c}>
+                  <h2>
+                    <span className="category-dot" />
+                    {c}
+                    <span>{items.length}</span>
+                  </h2>
+                  {items.map((item) => (
+                    <div className="shopping-row" key={item.id}>
+                      <button
+                        className="check-button"
+                        aria-label={`${item.name} als gekauft markieren`}
+                        onClick={() => void dispatch({ type: 'bought', id: item.id, value: true })}
+                      >
+                        <Check size={18} />
+                      </button>
+                      <div className="shopping-row-name">
+                        <strong>{item.name}</strong>
+                        <span>{amount(item) || 'nach Bedarf'}</span>
+                      </div>
+                      <button
+                        className={`icon-button star-button ${state.favorites.some((f) => normalName(f.name) === normalName(item.name)) ? 'is-favorite' : ''}`}
+                        aria-label={`${item.name}: Favorit umschalten`}
+                        onClick={() => favorite(item)}
+                      >
+                        <Star size={18} />
+                      </button>
+                      <button
+                        className="icon-button delete-button"
+                        aria-label={`${item.name} entfernen`}
+                        onClick={() =>
+                          void dispatch({ type: 'remove', ids: [item.id] }, `${item.name} entfernt`)
+                        }
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              );
+            })
+        )}
+        {open.length > 0 && filter !== 'Alle' && !open.some((i) => i.category === filter) && (
+          <Empty icon={<ShoppingBasket />} title="Hier ist noch Platz">
+            In dieser Kategorie stehen gerade keine offenen Artikel.
+          </Empty>
+        )}
+      </section>
+      {bought.length > 0 && (
+        <section className="bought-section">
+          <div className="section-title">
+            <h2>
+              <CheckCheck size={18} />
+              Schon im Korb <span className="count">{bought.length}</span>
+            </h2>
+            <button className="text-button muted" onClick={() => setClear(true)}>
+              <Trash2 size={15} />
+              Aufräumen
+            </button>
+          </div>
+          <div className="card bought-list">
+            {bought.map((item) => (
+              <div className="shopping-row bought" key={item.id}>
+                <button
+                  className="check-button checked"
+                  aria-label={`${item.name} wieder auf die Liste setzen`}
+                  onClick={() => void dispatch({ type: 'bought', id: item.id, value: false })}
+                >
+                  <Check size={16} />
+                </button>
+                <div className="shopping-row-name">
+                  <strong>{item.name}</strong>
+                  <span>{amount(item)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <p className="page-footnote">
+        Kleiner Tipp: „1,5 l Milch“ eintippen – Menge und Einheit erkennen wir für dich.
+      </p>
+      {manageFavorites && <Favorites onClose={() => setManageFavorites(false)} />}
+      {clear && (
+        <Confirm
+          title="Gekaufte Artikel aufräumen?"
+          label="Gekaufte entfernen"
+          onClose={() => setClear(false)}
+          onConfirm={async () => {
+            await dispatch({ type: 'remove', ids: bought.map((i) => i.id) });
+            toast('Der Zettel ist wieder aufgeräumt');
+          }}
+        >
+          {bought.length} gekaufte Artikel werden von der Liste entfernt. Deine Favoriten bleiben
+          erhalten.
+        </Confirm>
+      )}
+    </>
+  );
+}
+function Favorites({ onClose }: { onClose: () => void }) {
+  const { state, dispatch } = useKitchen();
+  const [edit, setEdit] = useState<Favorite | null>(null);
+  const [name, setName] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [unit, setUnit] = useState('');
+  const [category, setCategory] = useState('Sonstiges');
+  function start(f?: Favorite) {
+    setEdit(f ?? { id: uid(), name: '', quantity: null, unit: '', category: 'Sonstiges' });
+    setName(f?.name ?? '');
+    setQuantity(f?.quantity?.toString() ?? '');
+    setUnit(f?.unit ?? '');
+    setCategory(f?.category ?? 'Sonstiges');
+  }
+  return (
+    <Modal title="Deine Einkaufsfavoriten" onClose={onClose}>
+      <div className="modal-body">
+        <p className="muted">Die üblichen Verdächtigen. Mit einem Tipp auf dem Zettel.</p>
+        {state.favorites.map((f) => (
+          <div className="setting-row" key={f.id}>
+            <div>
+              <strong>{f.name}</strong>
+              <small>
+                {amount(f)} · {f.category}
+              </small>
+            </div>
+            <button
+              className="icon-button"
+              onClick={() => start(f)}
+              aria-label={`${f.name} bearbeiten`}
+            >
+              <Pencil size={17} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label={`${f.name} als Favorit löschen`}
+              onClick={() => void dispatch({ type: 'removeFavorite', id: f.id })}
+            >
+              <X size={18} />
+            </button>
+          </div>
+        ))}
+        {edit ? (
+          <form
+            className="stack favorite-editor"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const q = quantity.trim() ? Number(quantity.replace(',', '.')) : null;
+              if (!name.trim() || (q !== null && (!Number.isFinite(q) || q < 0))) return;
+              await dispatch({
+                type: 'favorite',
+                value: { id: edit.id, name: name.trim(), quantity: q, unit: unit.trim(), category },
+              });
+              setEdit(null);
+            }}
+          >
+            <label>
+              Name
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength={120}
+              />
+            </label>
+            <div className="form-grid">
+              <label>
+                Menge
+                <input
+                  inputMode="decimal"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+              </label>
+              <label>
+                Einheit
+                <input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} />
+              </label>
+            </div>
+            <label>
+              Kategorie
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                {state.shoppingCategories.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <div className="button-row">
+              <button className="button">Speichern</button>
+              <button className="button secondary" type="button" onClick={() => setEdit(null)}>
+                Abbrechen
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button className="button secondary full" onClick={() => start()}>
+            <Plus size={17} />
+            Favorit hinzufügen
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}
