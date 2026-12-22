@@ -2,6 +2,7 @@ export interface Ingredient {
   name: string;
   quantity: number | null;
   unit: string;
+  category?: string;
 }
 export interface ShoppingItem extends Ingredient {
   id: string;
@@ -292,7 +293,12 @@ export function normalizeLegacyRecipe(
             : Number(String(item.quantity).replace(',', '.'));
         if (quantity !== null && (!Number.isFinite(quantity) || quantity < 0))
           throw new Error('Ungültige Zutatenmenge.');
-        return { name: text(item.name), quantity, unit: text(item.unit) };
+        return {
+          name: text(item.name),
+          quantity,
+          unit: text(item.unit),
+          ...(text(item.category) ? { category: text(item.category) } : {}),
+        };
       })
     : [];
   return {

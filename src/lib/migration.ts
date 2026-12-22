@@ -98,7 +98,11 @@ export async function importRecipes(
       continue;
     }
     try {
-      const recipe = { ...record.recipe };
+      // Upgrade imports made by the first release while keeping recipe IDs and plans intact.
+      const previous = record.recipe.sourceKey?.startsWith('firebase:')
+        ? kitchen.recipes.find((item) => item.sourceKey === `backup:${record.id}`)
+        : undefined;
+      const recipe = { ...record.recipe, ...(previous ? { id: previous.id } : {}) };
       if (recipe.image) {
         if (!/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/i.test(recipe.image))
           throw new Error('Dieses Bildformat wird nicht unterstützt.');
