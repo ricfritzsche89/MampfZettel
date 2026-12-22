@@ -12,6 +12,8 @@ export default defineConfig({
       manifest: {
         name: 'MampfZettel – Gemeinsam einkaufen & kochen',
         short_name: 'MampfZettel',
+        id: '/MampfZettel/',
+        scope: '/MampfZettel/',
         description: 'Euer gemeinsamer Plan für weniger Einkaufschaos und mehr gutes Essen.',
         theme_color: '#183f32',
         background_color: '#f7f6f0',

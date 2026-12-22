@@ -11,6 +11,44 @@ import {
   weekDates,
 } from './domain';
 describe('Mengen ohne Datenverlust', () => {
+  it('verschiebt abgehakte Artikel nach erledigt und entfernt nur die gewählten Einträge', () => {
+    const state = reduceKitchen(emptyKitchen(), {
+      type: 'add',
+      items: [
+        { id: 'a', name: 'Milch', quantity: 1, unit: 'l', category: 'Kühlregal' },
+        { id: 'b', name: 'Brot', quantity: 1, unit: 'Stück', category: 'Vorrat' },
+      ],
+    });
+    const checked = reduceKitchen(state, { type: 'bought', id: 'a', value: true });
+    expect(checked.shopping.filter((i) => !i.bought).map((i) => i.id)).toEqual(['b']);
+    expect(checked.shopping.filter((i) => i.bought).map((i) => i.id)).toEqual(['a']);
+    const cleaned = reduceKitchen(checked, {
+      type: 'remove',
+      ids: checked.shopping.filter((i) => i.bought).map((i) => i.id),
+    });
+    expect(cleaned.shopping.map((i) => i.id)).toEqual(['b']);
+    expect(cleaned.shoppingTrash?.map((i) => i.id)).toEqual(['a']);
+    const restored = reduceKitchen(JSON.parse(JSON.stringify(cleaned)), {
+      type: 'restoreShopping',
+      ids: ['a'],
+    });
+    expect(restored.shopping.find((i) => i.id === 'a')).toEqual(checked.shopping[0]);
+    expect(state.shopping).toHaveLength(2);
+  });
+  it('löscht einzelne offene Artikel und wiederholtes Löschen erzeugt keine Duplikate im Papierkorb', () => {
+    const state = reduceKitchen(emptyKitchen(), {
+      type: 'add',
+      items: [{ id: 'a', name: 'Milch', quantity: 1, unit: 'l', category: 'Kühlregal' }],
+    });
+    const deleted = reduceKitchen(state, { type: 'remove', ids: ['a'] });
+    const twice = reduceKitchen(deleted, { type: 'remove', ids: ['a'] });
+    expect(twice.shopping).toHaveLength(0);
+    expect(twice.shoppingTrash).toHaveLength(1);
+    const restored = reduceKitchen(twice, { type: 'restoreShopping', ids: ['a'] });
+    expect(reduceKitchen(restored, { type: 'restoreShopping', ids: ['a'] }).shopping).toHaveLength(
+      1,
+    );
+  });
   it('summiert wiederholte Zutaten und kompatible Einheiten', () =>
     expect(
       aggregate([

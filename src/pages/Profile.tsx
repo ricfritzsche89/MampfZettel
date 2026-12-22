@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Confirm, Modal, useKitchen } from '../components';
+import InstallApp from '../InstallApp';
 import { errorText, householdAction, membersForHousehold, type Member } from '../lib/backend';
 import {
   downloadJSON,
@@ -193,6 +194,10 @@ export default function Profile({
         </section>
         <section className="card profile-card">
           <h2>Alles gut aufgehoben</h2>
+          <div className="install-profile">
+            <InstallApp />
+            <p className="muted">MampfZettel mit eigenem Symbol direkt vom Homescreen starten.</p>
+          </div>
           <button
             className="setting-row full clickable"
             disabled={busy || !state.recipes.length}

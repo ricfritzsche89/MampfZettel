@@ -45,12 +45,14 @@ export interface Kitchen {
   shoppingCategories: string[];
   recipeCategories: string[];
   shoppingStations?: Record<string, number>;
+  shoppingTrash?: ShoppingItem[];
 }
 export type Action =
   | { type: 'shoppingStation'; name: string; station: number | null }
   | { type: 'add'; items: (Ingredient & { id: string; category: string })[] }
   | { type: 'bought'; id: string; value: boolean }
   | { type: 'remove'; ids: string[] }
+  | { type: 'restoreShopping'; ids: string[] }
   | { type: 'favorite'; value: Favorite }
   | { type: 'removeFavorite'; id: string }
   | { type: 'recipe'; value: Recipe }
@@ -215,8 +217,18 @@ export function reduceKitchen(current: Kitchen, action: Action): Kitchen {
       );
       break;
     case 'remove':
+      state.shoppingTrash = [
+        ...(state.shoppingTrash ?? []),
+        ...state.shopping.filter((i) => action.ids.includes(i.id)),
+      ];
       state.shopping = state.shopping.filter((i) => !action.ids.includes(i.id));
       break;
+    case 'restoreShopping': {
+      const restored = (state.shoppingTrash ?? []).filter((i) => action.ids.includes(i.id));
+      state.shopping.push(...restored.filter((i) => !state.shopping.some((s) => s.id === i.id)));
+      state.shoppingTrash = (state.shoppingTrash ?? []).filter((i) => !action.ids.includes(i.id));
+      break;
+    }
     case 'favorite':
       state.favorites = [...state.favorites.filter((i) => i.id !== action.value.id), action.value];
       break;

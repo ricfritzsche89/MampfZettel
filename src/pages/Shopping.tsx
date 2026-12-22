@@ -1,5 +1,17 @@
-import { useState, type FormEvent } from 'react';
-import { Check, CheckCheck, Plus, ShoppingBasket, Star, Trash2, Pencil, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  Check,
+  CheckCheck,
+  Plus,
+  ShoppingBasket,
+  Star,
+  Trash2,
+  Pencil,
+  X,
+  Maximize2,
+  Minimize2,
+  Undo2,
+} from 'lucide-react';
 import {
   addAction,
   amount,
@@ -11,9 +23,67 @@ import {
 } from '../domain';
 import { Confirm, Empty, Modal, useKitchen } from '../components';
 import { articleKey, kauflandStations, shoppingGroups, stationFor } from '../shopping-route';
+import './shopping.css';
 
 export default function Shopping() {
-  const { state, dispatch, toast } = useKitchen();
+  const { state, dispatch, toast, view } = useKitchen();
+  const root = useRef<HTMLDivElement>(null);
+  const nativeFullscreen = useRef(false);
+  const [focus, setFocus] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [working, setWorking] = useState<string[]>([]);
+  const [actionError, setActionError] = useState('');
+  useEffect(() => {
+    const changed = () => {
+      if (!document.fullscreenElement && nativeFullscreen.current) {
+        nativeFullscreen.current = false;
+        setFocus(false);
+      }
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setFocus(false);
+    };
+    document.addEventListener('fullscreenchange', changed);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('fullscreenchange', changed);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  async function enterFocus() {
+    setFocus(true);
+    setFilter(-1);
+    try {
+      if (root.current?.requestFullscreen) {
+        await root.current.requestFullscreen();
+        nativeFullscreen.current = true;
+      }
+    } catch {
+      /* Full viewport also works in browsers without fullscreen support. */
+    }
+    root.current?.scrollTo(0, 0);
+  }
+  async function leaveFocus() {
+    setFocus(false);
+    if (document.fullscreenElement === root.current) await document.exitFullscreen();
+    nativeFullscreen.current = false;
+  }
+  async function changeItem(id: string, action: Parameters<typeof dispatch>[0], message?: string) {
+    if (working.includes(id)) return;
+    setWorking((ids) => [...ids, id]);
+    setActionError('');
+    try {
+      await dispatch(action, message);
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.',
+      );
+    } finally {
+      setWorking((ids) => ids.filter((value) => value !== id));
+    }
+  }
   const [input, setInput] = useState('');
   const [station, setStation] = useState('auto');
   const [filter, setFilter] = useState(-1);
@@ -52,7 +122,32 @@ export default function Shopping() {
     );
   }
   return (
-    <>
+    <div ref={root} className={`shopping-content ${focus ? 'shopping-focus' : ''}`}>
+      {focus && (
+        <header className="shopping-focus-header">
+          <div>
+            <strong>Einkaufsansicht</strong>
+            <span>
+              {open.length} offen · {bought.length} erledigt
+              {view.pending ? ' · wird gespeichert' : ''}
+            </span>
+          </div>
+          <button className="button secondary" onClick={() => void leaveFocus()}>
+            <Minimize2 size={19} />
+            Ansicht verlassen
+          </button>
+        </header>
+      )}
+      {actionError && (
+        <p className="error" role="alert">
+          {actionError}
+        </p>
+      )}
+      {focus && view.error && (
+        <p className="error" role="alert">
+          {view.error} Änderungen bleiben lokal gespeichert.
+        </p>
+      )}
       <div className="page-heading">
         <div>
           <span className="eyebrow">GUT GEPLANT. SCHNELL ERLEDIGT.</span>
@@ -62,6 +157,13 @@ export default function Shopping() {
           <p>Euer Kaufland-Laufweg: von Station 1 bis 18, genau in eurer Reihenfolge.</p>
           <button className="text-button" onClick={() => setRouteOpen(true)}>
             Alle 18 Stationen ansehen
+          </button>
+          <button
+            className="button secondary shopping-focus-start"
+            onClick={() => void enterFocus()}
+          >
+            <Maximize2 size={18} />
+            Einkaufsansicht
           </button>
         </div>
         <div className="heading-stamp">
@@ -140,10 +242,23 @@ export default function Shopping() {
           ))}
         </div>
       </div>
-      <section className="card shopping-list" aria-label="Einkaufsliste">
+      <section className="card shopping-list" aria-label="Einkaufsliste" aria-live="polite">
         {open.length === 0 ? (
-          <Empty icon={<CheckCheck size={36} />} title="Alles im Korb!">
-            Zeit für etwas Leckeres. Neue Zutaten kannst du oben hinzufügen.
+          <Empty
+            icon={<CheckCheck size={36} />}
+            title={bought.length ? 'Einkauf fertig!' : 'Alles im Korb!'}
+            action={
+              bought.length ? (
+                <button className="button secondary finish-shopping" onClick={() => setClear(true)}>
+                  <Trash2 size={18} />
+                  Erledigtes löschen
+                </button>
+              ) : undefined
+            }
+          >
+            {bought.length
+              ? 'Alles abgehakt. Deine erledigten Artikel stehen unten.'
+              : 'Zeit für etwas Leckeres. Neue Zutaten kannst du oben hinzufügen.'}
           </Empty>
         ) : (
           groups
@@ -163,7 +278,10 @@ export default function Shopping() {
                       <button
                         className="check-button"
                         aria-label={`${item.name} als gekauft markieren`}
-                        onClick={() => void dispatch({ type: 'bought', id: item.id, value: true })}
+                        disabled={working.includes(item.id)}
+                        onClick={() =>
+                          void changeItem(item.id, { type: 'bought', id: item.id, value: true })
+                        }
                       >
                         <Check size={18} />
                       </button>
@@ -192,9 +310,14 @@ export default function Shopping() {
                       </button>
                       <button
                         className="icon-button delete-button"
+                        disabled={working.includes(item.id)}
                         aria-label={`${item.name} entfernen`}
                         onClick={() =>
-                          void dispatch({ type: 'remove', ids: [item.id] }, `${item.name} entfernt`)
+                          void changeItem(
+                            item.id,
+                            { type: 'remove', ids: [item.id] },
+                            `${item.name} gelöscht – unter „Gelöschte Artikel“ wiederherstellbar`,
+                          )
                         }
                       >
                         <Trash2 size={17} />
@@ -216,11 +339,11 @@ export default function Shopping() {
           <div className="section-title">
             <h2>
               <CheckCheck size={18} />
-              Schon im Korb <span className="count">{bought.length}</span>
+              Erledigt <span className="count">{bought.length}</span>
             </h2>
             <button className="text-button muted" onClick={() => setClear(true)}>
               <Trash2 size={15} />
-              Aufräumen
+              Erledigtes löschen
             </button>
           </div>
           <div className="card bought-list">
@@ -229,7 +352,10 @@ export default function Shopping() {
                 <button
                   className="check-button checked"
                   aria-label={`${item.name} wieder auf die Liste setzen`}
-                  onClick={() => void dispatch({ type: 'bought', id: item.id, value: false })}
+                  disabled={working.includes(item.id)}
+                  onClick={() =>
+                    void changeItem(item.id, { type: 'bought', id: item.id, value: false })
+                  }
                 >
                   <Check size={16} />
                 </button>
@@ -237,10 +363,61 @@ export default function Shopping() {
                   <strong>{item.name}</strong>
                   <span>{amount(item)}</span>
                 </div>
+                <button
+                  className="icon-button delete-button"
+                  aria-label={`${item.name} entfernen`}
+                  disabled={working.includes(item.id)}
+                  onClick={() =>
+                    void changeItem(
+                      item.id,
+                      { type: 'remove', ids: [item.id] },
+                      `${item.name} gelöscht`,
+                    )
+                  }
+                >
+                  <Trash2 size={18} />
+                </button>
               </div>
             ))}
           </div>
         </section>
+      )}
+      {!!state.shoppingTrash?.length && (
+        <button className="text-button shopping-trash-link" onClick={() => setTrashOpen(true)}>
+          <Undo2 size={17} />
+          Gelöschte Artikel ({state.shoppingTrash.length})
+        </button>
+      )}
+      {trashOpen && (
+        <Modal title="Gelöschte Artikel" onClose={() => setTrashOpen(false)}>
+          <div className="modal-body stack">
+            <p>
+              Versehentlich gelöscht? Hier kannst du Artikel wiederherstellen, auch nach einem
+              Neustart.
+            </p>
+            {(state.shoppingTrash ?? []).map((item) => (
+              <div className="setting-row" key={item.id}>
+                <div>
+                  <strong>{item.name}</strong>
+                  <small>
+                    {amount(item)} · {item.bought ? 'erledigt' : 'offen'}
+                  </small>
+                </div>
+                <button
+                  className="button secondary"
+                  onClick={() =>
+                    void dispatch(
+                      { type: 'restoreShopping', ids: [item.id] },
+                      `${item.name} wiederhergestellt`,
+                    )
+                  }
+                >
+                  Wiederherstellen
+                </button>
+              </div>
+            ))}
+          </div>
+        </Modal>
       )}
       <p className="page-footnote">
         Kleiner Tipp: „1,5 l Milch“ eintippen – Menge und Einheit erkennen wir für dich.
@@ -314,19 +491,19 @@ export default function Shopping() {
       )}
       {clear && (
         <Confirm
-          title="Gekaufte Artikel aufräumen?"
-          label="Gekaufte entfernen"
+          title="Erledigte Artikel löschen?"
+          label="Erledigtes löschen"
           onClose={() => setClear(false)}
           onConfirm={async () => {
             await dispatch({ type: 'remove', ids: bought.map((i) => i.id) });
             toast('Der Zettel ist wieder aufgeräumt');
           }}
         >
-          {bought.length} gekaufte Artikel werden von der Liste entfernt. Deine Favoriten bleiben
-          erhalten.
+          {bought.length} erledigte Artikel werden von der Liste entfernt. Offene Artikel und
+          Favoriten bleiben erhalten. Unter „Gelöschte Artikel“ kannst du sie wiederherstellen.
         </Confirm>
       )}
-    </>
+    </div>
   );
 }
 function Favorites({ onClose }: { onClose: () => void }) {

@@ -8,7 +8,6 @@ import {
   Check,
   ChefHat,
   CloudCheck,
-  Download,
   Home,
   Leaf,
   LoaderCircle,
@@ -38,6 +37,7 @@ import Recipes from './pages/Recipes';
 import Week from './pages/Week';
 import HomePage from './pages/Home';
 import Profile from './pages/Profile';
+import InstallApp from './InstallApp';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -536,10 +536,6 @@ function HouseholdSetup({
   );
 }
 
-interface InstallEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: string }>;
-}
 function KitchenApp({
   household,
   userId,
@@ -571,7 +567,6 @@ function KitchenApp({
   const [updateWorker, setUpdateWorker] = useState<((reload?: boolean) => Promise<void>) | null>(
     null,
   );
-  const [install, setInstall] = useState<InstallEvent | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const toast = (text: string, error = false) => {
     setMessage({ text, error });
@@ -601,11 +596,6 @@ function KitchenApp({
     const connect = () => setOnline(navigator.onLine);
     window.addEventListener('online', connect);
     window.addEventListener('offline', connect);
-    const prompt = (event: Event) => {
-      event.preventDefault();
-      setInstall(event as InstallEvent);
-    };
-    window.addEventListener('beforeinstallprompt', prompt);
     const updater = registerSW({
       onNeedRefresh() {
         setUpdate(true);
@@ -615,7 +605,6 @@ function KitchenApp({
     return () => {
       window.removeEventListener('online', connect);
       window.removeEventListener('offline', connect);
-      window.removeEventListener('beforeinstallprompt', prompt);
     };
   }, []);
   const navigate = (next: Page) => {
@@ -747,19 +736,7 @@ function KitchenApp({
                 )}
                 <span>{status}</span>
               </button>
-              {install && (
-                <button
-                  className="button small secondary install-button"
-                  onClick={async () => {
-                    await install.prompt();
-                    await install.userChoice;
-                    setInstall(null);
-                  }}
-                >
-                  <Download size={15} />
-                  App installieren
-                </button>
-              )}
+              <InstallApp className="button small secondary install-button" />
               <button
                 className="topbar-avatar avatar"
                 aria-label="Profil öffnen"
@@ -851,19 +828,7 @@ function KitchenApp({
           <Modal title="Eure Küche" onClose={() => setMobileMenu(false)}>
             <div className="modal-body stack">
               <p>{status}</p>
-              {install && (
-                <button
-                  className="button secondary"
-                  onClick={async () => {
-                    await install.prompt();
-                    setInstall(null);
-                    setMobileMenu(false);
-                  }}
-                >
-                  <Download size={17} />
-                  App installieren
-                </button>
-              )}
+              <InstallApp />
               <button
                 className="button secondary"
                 onClick={() => void logout().catch((e) => toast(errorText(e), true))}

@@ -206,12 +206,14 @@ export class KitchenSync {
   }
   async refresh() {
     if (this.closed || this.preview || !supabase || !navigator.onLine) return;
+    // Never hold the local outbox lock while waiting for the network. A slow
+    // connection must not block checking or deleting the next shopping item.
+    const { data, error } = await supabase!
+      .from('household_snapshots')
+      .select('state,version')
+      .eq('household_id', this.household)
+      .single();
     await this.serialized(async () => {
-      const { data, error } = await supabase!
-        .from('household_snapshots')
-        .select('state,version')
-        .eq('household_id', this.household)
-        .single();
       if (this.closed) return;
       if (error) {
         this.error = errorText(error);
@@ -235,23 +237,36 @@ export class KitchenSync {
     try {
       let conflicts = 0;
       while (this.cache.pending.length && !this.closed && navigator.onLine) {
-        const pending = this.cache.pending[0];
+        const request = await this.serialized(async () => {
+          const pending = this.cache.pending[0];
+          return pending
+            ? {
+                pending,
+                version: this.cache.version,
+                state: reduceKitchen(this.cache.base, pending.action),
+              }
+            : null;
+        });
+        if (!request) break;
+        const { data, error } = await supabase!.rpc('commit_snapshot', {
+          p_household: this.household,
+          p_version: request.version,
+          p_state: request.state,
+          p_operation: request.pending.id,
+        });
+        if (error) throw error;
+        const response = data as { applied: boolean; version: number; state: Kitchen };
         const result = await this.serialized(async () => {
-          const { data, error } = await supabase!.rpc('commit_snapshot', {
-            p_household: this.household,
-            p_version: this.cache.version,
-            p_state: reduceKitchen(this.cache.base, pending.action),
-            p_operation: pending.id,
-          });
-          if (error) throw error;
-          const response = data as { applied: boolean; version: number; state: Kitchen };
-          this.cache.base = response.state;
-          this.cache.version = response.version;
+          if (response.version >= this.cache.version) {
+            this.cache.base = response.state;
+            this.cache.version = response.version;
+          }
           if (response.applied)
-            this.cache.pending = this.cache.pending.filter((p) => p.id !== pending.id);
+            this.cache.pending = this.cache.pending.filter((p) => p.id !== request.pending.id);
           await this.persist();
           this.error = '';
           this.emit();
+          this.broadcast?.postMessage('changed');
           return response;
         });
         if (!result.applied && ++conflicts > 12)
