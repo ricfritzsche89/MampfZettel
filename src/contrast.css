@@ -1,0 +1,254 @@
+/* Shared, high-contrast palette. Cream surfaces and forest green remain the brand. */
+:root {
+  color-scheme: light;
+  --ink: #203c2e;
+  --muted: #4b5d46;
+  --line: #b7c1af;
+  --control-line: #6c7d60;
+  --accent-ink: #974021;
+  --danger-ink: #9c3628;
+  --favorite-ink: #795813;
+  --on-green: #f3f5e9;
+}
+
+input,
+textarea,
+select {
+  color: var(--ink);
+  border-color: var(--control-line);
+  background-color: #fffef9;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #53654d;
+  opacity: 1;
+}
+label,
+summary {
+  color: var(--ink);
+}
+input[type='checkbox'],
+input[type='radio'],
+progress {
+  accent-color: var(--green);
+}
+input:focus,
+textarea:focus,
+select:focus,
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px #fffef9;
+}
+
+.card,
+.stat-card,
+.recipe-card,
+.day-card,
+.mini-recipe,
+.modal {
+  border-color: var(--line);
+  box-shadow: 0 2px 7px #183f3210;
+}
+.topbar,
+.sidebar,
+.bottom-nav,
+.modal-header,
+.modal-footer,
+.household-label,
+.ingredient-panel,
+.invite-box,
+.plan-shopping-callout,
+.shopping-focus-header,
+.segmented,
+.migration-recipe-list {
+  border-color: var(--line);
+}
+.shopping-row,
+.setting-row,
+.shopping-group h2,
+.day-card-heading,
+.ingredient-list li,
+.route-stations li,
+.quick-favorite-row,
+.migration-recipe-list > div {
+  border-bottom-color: var(--line);
+}
+.quick-add,
+.search-box,
+.upload-zone,
+.stepper button {
+  border-color: var(--control-line);
+}
+.quick-add select {
+  border: 1px solid var(--control-line);
+  background: #edf2e5;
+}
+.button.secondary,
+.favorite-chip,
+.filter-chip {
+  color: var(--green);
+  border-color: var(--control-line);
+  background: #fffdf6;
+}
+.button.secondary:hover:not(:disabled),
+.favorite-chip:hover,
+.filter-chip:hover {
+  background: #dce7d2;
+  border-color: var(--green);
+}
+.button.secondary.selected,
+.filter-chip.active,
+.segmented button.active,
+.bottom-nav > button.active {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+.filter-chip.active span {
+  color: #fff;
+  background: #ffffff24;
+}
+.button.secondary.selected:hover:not(:disabled),
+.filter-chip.active:hover {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+.preview-banner {
+  color: var(--muted);
+}
+.bottom-nav > button {
+  color: var(--muted);
+}
+.sidebar nav button.active {
+  color: #fff;
+}
+.sidebar nav button.active .avatar {
+  color: var(--green);
+}
+.segmented button {
+  color: var(--muted);
+}
+
+.icon-button,
+.shopping-content .shopping-row .icon-button,
+.shopping-row .star-button,
+.shopping-row .delete-button {
+  color: var(--muted);
+}
+.icon-button:hover:not(:disabled) {
+  color: var(--green);
+  background: #dce7d2;
+}
+.shopping-row .delete-button:hover {
+  color: var(--danger-ink);
+  background: #f9e4d8;
+}
+.star-button.is-favorite,
+.shopping-content .shopping-row .star-button.is-favorite {
+  color: var(--favorite-ink);
+}
+.star-button.is-favorite svg {
+  fill: #f1d681;
+}
+.check-button {
+  border: 2px solid var(--control-line);
+  background: #fffef9;
+}
+.check-button:hover {
+  color: var(--green);
+  background: #dce7d2;
+}
+.check-button.checked,
+.check-button.checked:hover {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+.bought {
+  opacity: 1;
+  background: #edf1e6;
+}
+.bought .shopping-row-name strong,
+.bought .shopping-row-name > span,
+.shopping-focus-header span,
+.route-stations p {
+  color: var(--muted);
+}
+.heart-button {
+  color: var(--muted);
+  background: #fffef9;
+  border: 1px solid var(--control-line);
+}
+.heart-button.hearted {
+  color: var(--danger-ink);
+  background: #fff4e9;
+}
+.photo-unavailable {
+  color: var(--ink);
+  background: #fffef9;
+}
+.photo-editor > div:last-child > small {
+  color: var(--muted);
+}
+.day-card.today {
+  border: 2px solid var(--green);
+}
+.today-pill,
+.count {
+  color: var(--green);
+  background: #dce7d2;
+}
+.day-empty > span {
+  border-color: var(--control-line);
+}
+.recipe-steps li > span {
+  color: var(--green);
+  background: #dce7d2;
+}
+.auth-note {
+  border-color: #9eb692;
+}
+.hero-copy .pill {
+  border-color: #9eb692;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 1;
+}
+.button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  color: #526148;
+  background: #e1e6da;
+  border-color: #8c9a7f;
+  box-shadow: none;
+}
+.icon-button:disabled {
+  color: #596850;
+  background: #e1e6da;
+}
+.button:disabled {
+  border-style: dashed;
+}
+.error,
+.sync-error {
+  color: var(--danger-ink);
+  border-color: #b5674c;
+}
+.success-notice {
+  color: #315329;
+  border-color: #708d5a;
+}
+.notice {
+  color: var(--ink);
+  border-color: var(--control-line);
+}
+.installed-label {
+  color: #375d35;
+}
