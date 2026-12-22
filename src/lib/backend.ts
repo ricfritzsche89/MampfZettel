@@ -5,7 +5,8 @@ import project from './project.json';
 
 // Public browser configuration. All access remains subject to authentication and RLS.
 const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || project.url;
-const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) || project.publishableKey;
+const key =
+  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) || project.publishableKey;
 export const supabase =
   url && key
     ? createClient(url, key, {
@@ -288,29 +289,43 @@ export async function savePhoto(
   household: string,
   recipeId: string,
   preview: boolean,
+  preserveOriginal = false,
 ): Promise<string> {
   if (file.size > 8 * 1024 * 1024) throw new Error('Bitte ein Bild mit höchstens 8 MB wählen.');
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  const factor = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
-  canvas.width = Math.max(1, Math.round(bitmap.width * factor));
-  canvas.height = Math.max(1, Math.round(bitmap.height * factor));
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('Bild konnte nicht verarbeitet werden.'))),
-      'image/jpeg',
-      0.82,
-    ),
-  );
-  const path = `${household}/${recipeId}/${uid()}.jpg`;
+  let blob: Blob;
+  if (preserveOriginal) {
+    if (
+      file.size > 5 * 1024 * 1024 ||
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+    )
+      throw new Error(
+        'Das Originalbild muss JPEG, PNG oder WebP sein und darf höchstens 5 MB groß sein.',
+      );
+    blob = file;
+  } else {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const factor = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * factor));
+    canvas.height = Math.max(1, Math.round(bitmap.height * factor));
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Bild konnte nicht verarbeitet werden.'))),
+        'image/jpeg',
+        0.82,
+      ),
+    );
+  }
+  const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${household}/${recipeId}/${uid()}.${extension}`;
   if (!preview) {
     if (!supabase || !navigator.onLine)
       throw new Error('Für ein neues Foto brauchst du eine Internetverbindung.');
     const { error } = await supabase.storage
       .from('recipe-images')
-      .upload(path, blob, { upsert: false, contentType: 'image/jpeg' });
+      .upload(path, blob, { upsert: false, contentType: blob.type });
     if (error) throw error;
   }
   await (await localDB).put('images', blob, path);

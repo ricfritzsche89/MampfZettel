@@ -14,7 +14,7 @@ import {
   ArrowLeft,
   CalendarPlus,
 } from 'lucide-react';
-import { addAction, amount, dateKey, scale, uid, type Recipe } from '../domain';
+import { addAction, amount, dateKey, scale, totalMinutes, uid, type Recipe } from '../domain';
 import { Confirm, Empty, Modal, Photo, useKitchen } from '../components';
 import { errorText, savePhoto } from '../lib/backend';
 
@@ -122,7 +122,7 @@ export default function Recipes() {
                 <div className="recipe-meta">
                   <span>
                     <Clock3 size={15} />
-                    {recipe.minutes} Min.
+                    {totalMinutes(recipe)} Min.
                   </span>
                   <span>
                     <Users size={15} />
@@ -187,8 +187,13 @@ export function RecipeDetail({
             <p>{recipe.description}</p>
             <span className="recipe-meta">
               <Clock3 size={16} />
-              {recipe.minutes} Minuten
+              {totalMinutes(recipe)} Minuten
             </span>
+            {!!recipe.cookMinutes && (
+              <small className="muted">
+                Vorbereitung: {recipe.minutes} Min. · Kochen/Backen: {recipe.cookMinutes} Min.
+              </small>
+            )}
           </div>
           <div className="button-row">
             {onEdit && (
@@ -330,6 +335,7 @@ function RecipeEditor({ recipe, onClose }: { recipe: Recipe | null; onClose: () 
   );
   const [servings, setServings] = useState(recipe?.servings ?? 2);
   const [minutes, setMinutes] = useState(recipe?.minutes ?? 30);
+  const [cookMinutes, setCookMinutes] = useState(recipe?.cookMinutes ?? 0);
   const [emoji, setEmoji] = useState(recipe?.emoji ?? '🍽️');
   const [favorite, setFavorite] = useState(recipe?.favorite ?? false);
   const [notes, setNotes] = useState(recipe?.notes ?? '');
@@ -348,7 +354,13 @@ function RecipeEditor({ recipe, onClose }: { recipe: Recipe | null; onClose: () 
     setError('');
     setBusy(true);
     try {
-      if (!name.trim() || !(servings > 0) || servings > 100 || !(minutes >= 0))
+      if (
+        !name.trim() ||
+        !(servings > 0) ||
+        servings > 100 ||
+        !(minutes >= 0) ||
+        !(cookMinutes >= 0)
+      )
         throw new Error('Bitte Namen, gültige Portionen und Zubereitungszeit angeben.');
       const parsed = ingredients
         .filter((i) => i.name.trim())
@@ -369,6 +381,7 @@ function RecipeEditor({ recipe, onClose }: { recipe: Recipe | null; onClose: () 
             category,
             servings,
             minutes,
+            cookMinutes,
             emoji,
             favorite,
             notes: notes.trim(),
@@ -376,6 +389,7 @@ function RecipeEditor({ recipe, onClose }: { recipe: Recipe | null; onClose: () 
             steps: steps.map((s) => s.trim()).filter(Boolean),
             image: savedImage,
             createdAt: recipe?.createdAt ?? new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
             ...(recipe?.sourceKey ? { sourceKey: recipe.sourceKey } : {}),
           },
         },
@@ -467,7 +481,7 @@ function RecipeEditor({ recipe, onClose }: { recipe: Recipe | null; onClose: () 
               placeholder="Schnell gemacht und bei allen beliebt …"
             />
           </label>
-          <div className="form-grid three">
+          <div className="form-grid">
             <label>
               Kategorie
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -488,13 +502,24 @@ function RecipeEditor({ recipe, onClose }: { recipe: Recipe | null; onClose: () 
               />
             </label>
             <label>
-              Zeit in Minuten
+              Vorbereitung in Minuten
               <input
                 type="number"
                 min="0"
                 max="10000"
                 value={minutes}
                 onChange={(e) => setMinutes(Number(e.target.value))}
+                required
+              />
+            </label>
+            <label>
+              Koch-/Backzeit in Minuten
+              <input
+                type="number"
+                min="0"
+                max="10000"
+                value={cookMinutes}
+                onChange={(e) => setCookMinutes(Number(e.target.value))}
                 required
               />
             </label>

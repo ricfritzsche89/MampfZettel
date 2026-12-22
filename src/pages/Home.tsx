@@ -8,7 +8,7 @@ import {
   ShoppingBasket,
   Sparkles,
 } from 'lucide-react';
-import { addAction, dateKey, weekDates } from '../domain';
+import { addAction, dateKey, totalMinutes, weekDates } from '../domain';
 import { Empty, LinkButton, Photo, SectionTitle, useKitchen } from '../components';
 export default function Home() {
   const { state, household, userName, navigate, dispatch } = useKitchen();
@@ -141,7 +141,7 @@ export default function Home() {
                 <h3>{todayRecipe.name}</h3>
                 <span className="recipe-meta">
                   <Clock3 size={15} />
-                  {todayRecipe.minutes} Min. · {today?.servings} Portionen
+                  {totalMinutes(todayRecipe)} Min. · {today?.servings} Portionen
                 </span>
                 <LinkButton onClick={() => navigate('week')}>Zum Wochenplan</LinkButton>
               </div>
@@ -198,7 +198,7 @@ export default function Home() {
                   <h3>{recipe.name}</h3>
                   <span className="recipe-meta">
                     <Clock3 size={14} />
-                    {recipe.minutes} Min.
+                    {totalMinutes(recipe)} Min.
                   </span>
                 </div>
                 <ArrowRight size={19} />

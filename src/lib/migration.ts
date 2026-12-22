@@ -1,5 +1,5 @@
 import legacyConfig from './legacy-config.json';
-import { normalizeLegacyRecipe, type Kitchen, type Recipe } from '../domain';
+import { normalizeLegacyRecipe, recipeBackupOrigin, type Kitchen, type Recipe } from '../domain';
 import { photoBlob, savePhoto, type KitchenSync } from './backend';
 
 export interface LegacyRecord {
@@ -72,7 +72,11 @@ export function readRecipeFile(value: unknown): LegacyRecord[] {
     if (!raw || typeof raw !== 'object') throw new Error(`Rezept ${index + 1} ist ungültig.`);
     const record = raw as Record<string, unknown>;
     const id = typeof record.id === 'string' ? record.id : `record-${index}`;
-    const recipe = normalizeLegacyRecipe(record, id, 'backup');
+    const recipe = normalizeLegacyRecipe(
+      record,
+      id,
+      recipeBackupOrigin(value, legacyConfig.projectId),
+    );
     if (typeof record.sourceKey === 'string') recipe.sourceKey = record.sourceKey;
     return { id, raw: record, recipe };
   });
@@ -107,7 +111,7 @@ export async function importRecipes(
         const blob = await response.blob();
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type))
           throw new Error('Das Rezeptbild ist kein unterstütztes Bild.');
-        recipe.image = await savePhoto(blob, household, recipe.id, preview);
+        recipe.image = await savePhoto(blob, household, recipe.id, preview, true);
       }
       await sync.dispatch({ type: 'recipe', value: recipe });
       await sync.waitForSync();

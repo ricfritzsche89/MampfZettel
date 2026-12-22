@@ -59,7 +59,7 @@ Als letzte Person kann man einen Haushalt nicht verlassen. So werden die letzten
 1. In MampfZettel anmelden und einen echten Haushalt gründen oder beitreten.
 2. Unter **Unser Haushalt → Bisherige Rezepte übernehmen** mit dem Konto der alten ShopList-App anmelden.
 3. Die gefundenen Rezepte prüfen und zuerst die Original-Sicherung herunterladen.
-4. Den Import in den angezeigten Zielhaushalt starten. Jedes Bild wird separat geladen, in JPEG umgewandelt und in den neuen privaten Bildspeicher geschrieben. Erst danach wird das zugehörige Rezept bestätigt gespeichert.
+4. Den Import in den angezeigten Zielhaushalt starten. Jedes vorhandene JPEG-, PNG- oder WebP-Bild bis 5 MB wird unverändert in den privaten Bildspeicher kopiert. Erst danach wird das zugehörige Rezept bestätigt gespeichert. Neue Fotos aus dem Rezepteditor werden dagegen für den Alltag verkleinert und als JPEG gespeichert.
 5. Ergebnisliste prüfen. Fehlgeschlagene Rezepte können erneut versucht werden. Gleiche Quelldokument-IDs werden nicht mehrfach importiert.
 6. Rezeptanzahl, Bilder, Notizen und Mengen mit der bisherigen App vergleichen. Die alte App weiterhin erhalten, bis alles bestätigt ist.
 

@@ -4,8 +4,10 @@ import {
   emptyKitchen,
   normalizeLegacyRecipe,
   parseItem,
+  recipeBackupOrigin,
   reduceKitchen,
   scale,
+  totalMinutes,
   weekDates,
 } from './domain';
 describe('Mengen ohne Datenverlust', () => {
@@ -61,6 +63,30 @@ describe('Mengen ohne Datenverlust', () => {
     expect(parseItem('1,5l Milch')).toEqual({ name: 'Milch', quantity: 1500, unit: 'ml' }));
 });
 describe('Rezeptumzug', () => {
+  it('bewahrt getrennte Kochzeiten, Null-Minuten und Änderungszeitpunkt', () => {
+    const recipe = normalizeLegacyRecipe(
+      { name: 'Ofengericht', prepTime: 0, cookTime: 45, updatedAt: '2026-08-31T12:00:00Z' },
+      'a',
+      'firebase:home',
+    );
+    expect(recipe).toMatchObject({
+      minutes: 0,
+      cookMinutes: 45,
+      updatedAt: '2026-08-31T12:00:00Z',
+    });
+    expect(totalMinutes(recipe)).toBe(45);
+  });
+  it('erkennt dieselbe Herkunft bei Original-Sicherung und direktem Firebase-Import', () => {
+    expect(
+      recipeBackupOrigin(
+        { sourceProject: 'old-project', sourceHousehold: 'FritzHoff' },
+        'old-project',
+      ),
+    ).toBe('firebase:FritzHoff');
+    expect(
+      recipeBackupOrigin({ sourceProject: 'other', sourceHousehold: 'FritzHoff' }, 'old-project'),
+    ).toBe('backup');
+  });
   it('erhält Bilder, Notizen, Schritte, Favoriten und fehlende Mengen', () => {
     const recipe = normalizeLegacyRecipe(
       {

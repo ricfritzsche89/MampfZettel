@@ -27,6 +27,8 @@ export interface Recipe {
   emoji: string;
   sourceKey?: string;
   createdAt: string;
+  updatedAt?: string;
+  cookMinutes?: number;
 }
 export interface PlanEntry {
   date: string;
@@ -275,6 +277,10 @@ export function normalizeLegacyRecipe(
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const positive = (v: unknown, fallback: number) =>
     Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : fallback;
+  const nonNegative = (v: unknown, fallback: number) =>
+    v !== undefined && v !== null && Number.isFinite(Number(v)) && Number(v) >= 0
+      ? Number(v)
+      : fallback;
   if (!text(raw.name).trim()) throw new Error('Rezept ohne Namen kann nicht übernommen werden.');
   const ingredients = Array.isArray(raw.ingredients)
     ? raw.ingredients.map((i: unknown) => {
@@ -296,7 +302,8 @@ export function normalizeLegacyRecipe(
     description: text(raw.description),
     category: text(raw.category) || 'Sonstiges',
     servings: positive(raw.servings, 4),
-    minutes: positive(raw.prepTime ?? raw.minutes, 30),
+    minutes: nonNegative(raw.prepTime ?? raw.minutes, 30),
+    cookMinutes: nonNegative(raw.cookTime ?? raw.cookMinutes, 0),
     ingredients,
     steps: Array.isArray(raw.steps)
       ? raw.steps.filter((s): s is string => typeof s === 'string')
@@ -306,5 +313,19 @@ export function normalizeLegacyRecipe(
     image: text(raw.imageUrl ?? raw.image),
     emoji: '🍽️',
     createdAt: text(raw.createdAt) || new Date().toISOString(),
+    ...(text(raw.updatedAt) ? { updatedAt: text(raw.updatedAt) } : {}),
   };
+}
+export const totalMinutes = (recipe: Recipe) => recipe.minutes + (recipe.cookMinutes ?? 0);
+export function recipeBackupOrigin(value: unknown, legacyProject: string): string {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const backup = value as Record<string, unknown>;
+    if (
+      backup.sourceProject === legacyProject &&
+      typeof backup.sourceHousehold === 'string' &&
+      backup.sourceHousehold
+    )
+      return `firebase:${backup.sourceHousehold}`;
+  }
+  return 'backup';
 }

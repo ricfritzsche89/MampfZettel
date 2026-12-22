@@ -9,7 +9,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { addAction, dateKey, planIngredients, shuffled, weekDates } from '../domain';
+import { addAction, dateKey, planIngredients, shuffled, totalMinutes, weekDates } from '../domain';
 import { Confirm, Empty, Modal, Photo, useKitchen } from '../components';
 export default function Week() {
   const { state, dispatch } = useKitchen();
@@ -126,7 +126,7 @@ export default function Week() {
                     <Photo recipe={recipe} />
                     <strong>{recipe.name}</strong>
                     <span>
-                      {recipe.minutes} Min. · {plan?.servings} Portionen
+                      {totalMinutes(recipe)} Min. · {plan?.servings} Portionen
                     </span>
                   </button>
                   <div className="day-card-footer">
@@ -222,7 +222,7 @@ export default function Week() {
                     <span>
                       <strong>{r.name}</strong>
                       <small>
-                        {r.category} · {r.minutes} Min.
+                        {r.category} · {totalMinutes(r)} Min.
                       </small>
                     </span>
                     <Plus size={18} />
