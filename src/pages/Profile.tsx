@@ -167,7 +167,11 @@ export default function Profile({
       <div className="profile-grid">
         <section className="card profile-card">
           <h2>So sortiert ihr euch</h2>
-          <p className="muted">Eure Kategorien gelten für den ganzen Haushalt.</p>
+          <p className="muted">
+            Eure Einkaufsliste folgt eurem Kaufland-Laufweg mit 18 Stationen. Alle Stationen und
+            Artikelzuordnungen findet ihr direkt auf dem Einkaufszettel. Eure Kategorien bleiben
+            zusätzlich erhalten.
+          </p>
           {(['shoppingCategories', 'recipeCategories'] as const).map((kind) => (
             <button
               className="setting-row full clickable"

@@ -10,24 +10,31 @@ import {
   type ShoppingItem,
 } from '../domain';
 import { Confirm, Empty, Modal, useKitchen } from '../components';
+import { articleKey, kauflandStations, shoppingGroups, stationFor } from '../shopping-route';
 
 export default function Shopping() {
   const { state, dispatch, toast } = useKitchen();
   const [input, setInput] = useState('');
-  const [category, setCategory] = useState('Sonstiges');
-  const [filter, setFilter] = useState('Alle');
+  const [station, setStation] = useState('auto');
+  const [filter, setFilter] = useState(-1);
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [assign, setAssign] = useState<ShoppingItem | null>(null);
+  const [assignment, setAssignment] = useState('auto');
   const [manageFavorites, setManageFavorites] = useState(false);
   const [clear, setClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const open = state.shopping.filter((i) => !i.bought);
   const bought = state.shopping.filter((i) => i.bought);
-  const categories = [...new Set([...state.shoppingCategories, ...open.map((i) => i.category)])];
+  const groups = shoppingGroups(open, state);
   async function add(event: FormEvent) {
     event.preventDefault();
     if (!input.trim()) return;
     setBusy(true);
     try {
-      await dispatch(addAction([parseItem(input)], category));
+      const item = parseItem(input);
+      if (station !== 'auto')
+        await dispatch({ type: 'shoppingStation', name: item.name, station: Number(station) });
+      await dispatch(addAction([item]));
       setInput('');
     } catch {
       /* dispatch shows errors */
@@ -52,7 +59,10 @@ export default function Shopping() {
           <h1>
             Auf den Zettel<span className="coral">.</span>
           </h1>
-          <p>Alles, was noch in den Einkaufskorb gehört.</p>
+          <p>Euer Kaufland-Laufweg: von Station 1 bis 18, genau in eurer Reihenfolge.</p>
+          <button className="text-button" onClick={() => setRouteOpen(true)}>
+            Alle 18 Stationen ansehen
+          </button>
         </div>
         <div className="heading-stamp">
           <ShoppingBasket size={26} />
@@ -75,12 +85,15 @@ export default function Shopping() {
             maxLength={150}
           />
           <select
-            aria-label="Kategorie für neuen Artikel"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            aria-label="Station für neuen Artikel"
+            value={station}
+            onChange={(e) => setStation(e.target.value)}
           >
-            {categories.map((c) => (
-              <option key={c}>{c}</option>
+            <option value="auto">Station automatisch</option>
+            {kauflandStations.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.id}. {s.title}
+              </option>
             ))}
           </select>
           <button className="button" disabled={busy || !input.trim()}>
@@ -114,14 +127,15 @@ export default function Shopping() {
       </div>
       <div className="list-toolbar">
         <div className="tabs-scroll">
-          {['Alle', ...categories.filter((c) => open.some((i) => i.category === c))].map((c) => (
+          {[{ id: -1, title: 'Alle' }, ...groups].map((c) => (
             <button
-              key={c}
-              className={`filter-chip ${filter === c ? 'active' : ''}`}
-              onClick={() => setFilter(c)}
+              key={c.id}
+              className={`filter-chip ${filter === c.id ? 'active' : ''}`}
+              onClick={() => setFilter(c.id)}
             >
-              {c}
-              {c === 'Alle' && <span>{open.length}</span>}
+              {c.id > 0 ? `${c.id}. ` : ''}
+              {c.title}
+              {c.id === -1 && <span>{open.length}</span>}
             </button>
           ))}
         </div>
@@ -132,16 +146,16 @@ export default function Shopping() {
             Zeit für etwas Leckeres. Neue Zutaten kannst du oben hinzufügen.
           </Empty>
         ) : (
-          categories
-            .filter((c) => filter === 'Alle' || c === filter)
+          groups
+            .filter((c) => filter === -1 || c.id === filter)
             .map((c) => {
-              const items = open.filter((i) => i.category === c);
+              const items = c.items;
               if (!items.length) return null;
               return (
-                <div className="shopping-group" key={c}>
+                <div className="shopping-group" key={c.id}>
                   <h2>
-                    <span className="category-dot" />
-                    {c}
+                    <span className="station-number">{c.id || '?'}</span>
+                    {c.title}
                     <span>{items.length}</span>
                   </h2>
                   {items.map((item) => (
@@ -157,6 +171,18 @@ export default function Shopping() {
                         <strong>{item.name}</strong>
                         <span>{amount(item) || 'nach Bedarf'}</span>
                       </div>
+                      <button
+                        className="icon-button"
+                        aria-label={`${item.name}: Station ändern`}
+                        onClick={() => {
+                          setAssign(item);
+                          setAssignment(
+                            state.shoppingStations?.[articleKey(item.name)]?.toString() ?? 'auto',
+                          );
+                        }}
+                      >
+                        <Pencil size={16} />
+                      </button>
                       <button
                         className={`icon-button star-button ${state.favorites.some((f) => normalName(f.name) === normalName(item.name)) ? 'is-favorite' : ''}`}
                         aria-label={`${item.name}: Favorit umschalten`}
@@ -179,9 +205,9 @@ export default function Shopping() {
               );
             })
         )}
-        {open.length > 0 && filter !== 'Alle' && !open.some((i) => i.category === filter) && (
+        {open.length > 0 && filter !== -1 && !groups.some((g) => g.id === filter) && (
           <Empty icon={<ShoppingBasket />} title="Hier ist noch Platz">
-            In dieser Kategorie stehen gerade keine offenen Artikel.
+            An dieser Station stehen gerade keine offenen Artikel. Wähle „Alle“, um weiterzugehen.
           </Empty>
         )}
       </section>
@@ -220,6 +246,72 @@ export default function Shopping() {
         Kleiner Tipp: „1,5 l Milch“ eintippen – Menge und Einheit erkennen wir für dich.
       </p>
       {manageFavorites && <Favorites onClose={() => setManageFavorites(false)} />}
+      {routeOpen && (
+        <Modal title="Euer Kaufland-Laufweg" onClose={() => setRouteOpen(false)}>
+          <div className="modal-body stack">
+            <p className="muted">
+              Eure 18 Stationen in Laufrichtung. Auf dem Zettel erscheinen nur Stationen mit offenen
+              Artikeln.
+            </p>
+            <ol className="route-stations">
+              {kauflandStations.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.title}</strong>
+                  <p>{s.details}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </Modal>
+      )}
+      {assign && (
+        <Modal title={`Station für ${assign.name}`} onClose={() => setAssign(null)}>
+          <form
+            className="modal-body stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await dispatch(
+                {
+                  type: 'shoppingStation',
+                  name: assign.name,
+                  station: assignment === 'auto' ? null : Number(assignment),
+                },
+                'Station für euren Haushalt gespeichert',
+              );
+              setAssign(null);
+            }}
+          >
+            <p>
+              Wir merken uns die Zuordnung auch für künftige Einkäufe, Favoriten und Zutaten aus
+              Rezepten.
+            </p>
+            <label>
+              Station
+              <select
+                aria-label="Station"
+                value={assignment}
+                onChange={(e) => setAssignment(e.target.value)}
+              >
+                <option value="auto">Automatisch erkennen</option>
+                {kauflandStations.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.id}. {s.title}
+                  </option>
+                ))}
+                <option value="0">Noch zuordnen</option>
+              </select>
+            </label>
+            <p className="muted">
+              Automatische Erkennung:{' '}
+              {(() => {
+                const s = stationFor(assign, { shoppingStations: {} });
+                return s ? `Station ${s} – ${kauflandStations[s - 1].title}` : 'noch unbekannt';
+              })()}
+            </p>
+            <button className="button">Zuordnung speichern</button>
+          </form>
+        </Modal>
+      )}
       {clear && (
         <Confirm
           title="Gekaufte Artikel aufräumen?"

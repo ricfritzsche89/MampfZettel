@@ -44,8 +44,10 @@ export interface Kitchen {
   plan: PlanEntry[];
   shoppingCategories: string[];
   recipeCategories: string[];
+  shoppingStations?: Record<string, number>;
 }
 export type Action =
+  | { type: 'shoppingStation'; name: string; station: number | null }
   | { type: 'add'; items: (Ingredient & { id: string; category: string })[] }
   | { type: 'bought'; id: string; value: boolean }
   | { type: 'remove'; ids: string[] }
@@ -171,6 +173,19 @@ export function emptyKitchen(): Kitchen {
 export function reduceKitchen(current: Kitchen, action: Action): Kitchen {
   const state = structuredClone(current);
   switch (action.type) {
+    case 'shoppingStation': {
+      const key = normalName(action.name);
+      if (
+        !key ||
+        (action.station !== null &&
+          (!Number.isInteger(action.station) || action.station < 0 || action.station > 18))
+      )
+        break;
+      state.shoppingStations ??= {};
+      if (action.station === null) delete state.shoppingStations[key];
+      else state.shoppingStations[key] = action.station;
+      break;
+    }
     case 'add':
       for (const raw of action.items) {
         const ing = canonical(raw);
