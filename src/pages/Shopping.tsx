@@ -93,21 +93,48 @@ export default function Shopping() {
   const [manageFavorites, setManageFavorites] = useState(false);
   const [clear, setClear] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [added, setAdded] = useState<{ name: string; station: number } | null>(null);
   const open = state.shopping.filter((i) => !i.bought);
   const bought = state.shopping.filter((i) => i.bought);
   const groups = shoppingGroups(open, state);
   async function add(event: FormEvent) {
     event.preventDefault();
-    if (!input.trim()) return;
+    if (busy) return;
+    // Read the submitted field directly, including the last mobile keyboard/IME input.
+    const form = new FormData(event.currentTarget as HTMLFormElement);
+    const text = String(form.get('item') ?? '').trim();
+    const selectedStation = String(form.get('station') ?? 'auto');
+    setAddError('');
+    setAdded(null);
+    if (!text) {
+      setAddError('Bitte gib einen Artikel ein.');
+      return;
+    }
     setBusy(true);
     try {
-      const item = parseItem(input);
-      if (station !== 'auto')
-        await dispatch({ type: 'shoppingStation', name: item.name, station: Number(station) });
+      const item = parseItem(text);
+      if (selectedStation !== 'auto')
+        await dispatch({
+          type: 'shoppingStation',
+          name: item.name,
+          station: Number(selectedStation),
+        });
       await dispatch(addAction([item]));
       setInput('');
-    } catch {
-      /* dispatch shows errors */
+      // An old station filter must not silently hide the item just submitted.
+      setFilter(-1);
+      setAdded({
+        name: item.name,
+        station: selectedStation === 'auto' ? stationFor(item, state) : Number(selectedStation),
+      });
+      toast(`${item.name} steht auf deinem Zettel`);
+    } catch (error) {
+      setAddError(
+        error instanceof Error
+          ? error.message
+          : 'Der Artikel konnte nicht gespeichert werden. Bitte erneut versuchen.',
+      );
     } finally {
       setBusy(false);
     }
@@ -180,13 +207,21 @@ export default function Shopping() {
           <Plus size={22} />
           <input
             id="shopping-input"
+            name="item"
+            required
+            enterKeyHint="done"
             autoComplete="off"
             placeholder="Was fehlt? z. B. 500 g Tomaten"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              setAddError('');
+              setAdded(null);
+            }}
             maxLength={150}
           />
           <select
+            name="station"
             aria-label="Station für neuen Artikel"
             value={station}
             onChange={(e) => setStation(e.target.value)}
@@ -198,11 +233,38 @@ export default function Shopping() {
               </option>
             ))}
           </select>
-          <button className="button" disabled={busy || !input.trim()}>
+          <button type="submit" className="button" disabled={busy}>
             <Plus size={18} />
-            <span>Auf den Zettel</span>
+            <span>{busy ? 'Wird gespeichert …' : 'Auf den Zettel'}</span>
           </button>
         </form>
+        {addError && (
+          <p className="error shopping-add-feedback" role="alert">
+            {addError} Deine Eingabe bleibt erhalten.
+          </p>
+        )}
+        {added && (
+          <div className="success-notice shopping-add-feedback" role="status">
+            <span>
+              <strong>{added.name}</strong> steht auf deinem Zettel.{' '}
+              {added.station
+                ? `Station ${added.station}: ${kauflandStations[added.station - 1].title}`
+                : 'Unter „Noch zuordnen“ einsortiert.'}
+            </span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setFilter(added.station);
+                root.current
+                  ?.querySelector('.shopping-list')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            >
+              Artikel anzeigen
+            </button>
+          </div>
+        )}
       </section>
       <div className="favorites-bar">
         <div className="favorites-label">

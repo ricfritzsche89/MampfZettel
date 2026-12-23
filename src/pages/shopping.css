@@ -135,3 +135,17 @@ html:has(.shopping-focus) {
 .finish-shopping {
   margin-top: 16px;
 }
+.shopping-add-feedback {
+  margin: 12px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.shopping-add-feedback .text-button {
+  min-height: 40px;
+  text-decoration: underline;
+}
